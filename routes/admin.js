@@ -7,6 +7,24 @@ const { response } = require("../app");
 const userHelpers = require("../helpers/user-helpers");
 const { log } = require("handlebars/runtime");
 const fs = require('fs');
+const path = require('path');
+
+/**
+ * Ensures the target directory exists and moves the uploaded image if present.
+ */
+function saveUploadedImage(req, destPath, onSuccess, next) {
+  if (!req.files || !req.files.image) {
+    return onSuccess();
+  }
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  req.files.image.mv(destPath, (err) => {
+    if (err) {
+      console.log(err);
+      return next(err);
+    }
+    onSuccess();
+  });
+}
 
 
 const varifyAdmin = (req, res, next) => {
@@ -27,18 +45,17 @@ router.get("/", varifyAdmin, function (req, res, next) {
 router.get("/add-product", varifyAdmin, function (req, res) {
   res.render("admin/add-product", { admin: true});
 });
-router.post("/add-product", varifyAdmin, (req, res) => {
+router.post("/add-product", varifyAdmin, (req, res, next) => {
   productHelprer.addProduct(req.body, (id) => {
-    let image = req.files.image;
-    image.mv("./public/product-images/" + id + ".jpg", (err, done) => {
-      if (!err) {
+    saveUploadedImage(
+      req,
+      "./public/product-images/" + id + ".jpg",
+      () => {
         res.redirect("/admin/");
         console.log("product added");
-      } else {
-        console.log(err);
-        res.render(err);
-      }
-    });
+      },
+      next
+    );
   });
 });
 router.get("/delete-product/:id", varifyAdmin, (req, res) => {
@@ -61,18 +78,18 @@ router.get("/edit-product/:id", varifyAdmin, async (req, res) => {
   console.log(product + "products");
   res.render("admin/edit-product", { product });
 });
-router.post("/update-product/:id", varifyAdmin, (req, res) => {
+router.post("/update-product/:id", varifyAdmin, (req, res, next) => {
   console.log(req.params);
   let id = req.params.id;
   console.log(id);
   productHelper.updateProduct(req.params.id, req.body).then(() => {
-    res.redirect("/admin");
     console.log(req.body);
-    if (req.files.image) {
-      console.log(req.files.image);
-      let image = req.files.image;
-      image.mv("./public/product-images/" + id + ".jpg");
-    }
+    saveUploadedImage(
+      req,
+      "./public/product-images/" + id + ".jpg",
+      () => res.redirect("/admin"),
+      next
+    );
   });
 });
 router.get("/products", varifyAdmin, function (req, res, next) {
@@ -126,20 +143,19 @@ router.get("/add-details",varifyAdmin,async (req,res)  =>{
 
   res.render("admin/add-banner",{ admin: true ,banner})
 });
-router.post("/add-banner",varifyAdmin,(req,res)=>{
+router.post("/add-banner", varifyAdmin, (req, res, next) => {
   productHelprer.addBanner(req.body, (id) => {
-  console.log(req.body);
-  let image = req.files.image;
-  image.mv("./public/banner-images/" + id + ".jpg", (err, done) => {
-    if (!err) {
-      res.redirect("/admin/");
-      console.log("banner added");
-    } else {
-      console.log(err);
-      res.render(err);
-    }
+    console.log(req.body);
+    saveUploadedImage(
+      req,
+      "./public/banner-images/" + id + ".jpg",
+      () => {
+        res.redirect("/admin/");
+        console.log("banner added");
+      },
+      next
+    );
   });
-  })
 });
 // admin login
 router.get("/superadmin", (_req, res) => {
